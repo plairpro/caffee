@@ -40,7 +40,7 @@ header .brand{
 header .brand em{font-style:normal;color:var(--lime)}
 header>span{font-size:clamp(12px,1.8vw,15px);font-weight:750;text-shadow:0 2px 6px var(--ink);text-align:right}
 .scene{
-  position:absolute;z-index:0;inset:0;container-type:size;overflow:hidden;background:#3e3654;
+  position:absolute;z-index:-1;inset:0;pointer-events:none;container-type:size;overflow:hidden;background:#3e3654;
   --morning:url("campus-morning.webp");--noon:url("campus-day.webp");
   --evening:url("campus-evening.webp");--backdrop:var(--morning);
 }
