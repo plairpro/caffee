@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#251743">
+<title>Запускай! Кофейная смена</title>
+<link rel="preload" href="art/campus-morning-hd.webp" as="image" fetchpriority="high" media="(min-width:701px), (min-resolution:2dppx)">
+<link rel="preload" href="art/campus-morning.webp" as="image" fetchpriority="high" media="(width < 701px) and (resolution < 2dppx)">
+<style>
+.game-goal{display:none}
+.game[data-screen="intro"] .game-goal {
+  position:relative;z-index:2;grid-area:2/1;justify-self:center;align-self:start;
+  display:grid;place-items:center;width:min(calc(100% - var(--gutter)*2),640px);
+  margin:8px 0 0;padding:12px 18px;border:2px solid #735ada;border-radius:14px;
+  background:#251743;color:#fff8ed;text-align:center;
+  font:800 clamp(20px,min(3.2vw,5svh),34px)/1.12 Arial,system-ui,sans-serif;
+  letter-spacing:-.03em;
+}
+.game[data-loading][data-screen="intro"] .game-goal {
+  position:fixed;inset:0;z-index:20;width:100%;height:100%;margin:0;padding:24px;
+  border:0;border-radius:0;
+  font:800 clamp(28px,6.6vw,64px)/1.07 Arial,system-ui,sans-serif;
+  letter-spacing:-.045em;
+}
+.game-goal p{margin:0;text-wrap:balance}
+.game[data-loading] .game-goal p{max-width:15em}
+.game-goal strong{color:#d5fc59;white-space:nowrap}
+</style>
+<link rel="stylesheet" href="art/coffee.css">
+</head>
+<body>
+<main class="game" id="gameScreen" data-screen="intro" data-loading>
+<header><div class="brand">ЗАПУСКАЙ<em>!</em></div><span>Кофейная смена</span></header>
+<div class="game-goal"><p>Проверь спрос и заработай <strong>4 400 рублей</strong> за смену</p></div>
+<div class="scene" id="scene" data-phase="morning" data-loc="campus" aria-hidden="true">
+  <div class="world">
+  <div class="view morning"></div><div class="view noon"></div><div class="view evening"></div>
+  <div class="cast">
+    <div class="barista"><div class="actor-art"></div></div>
+    <div class="barista helper"><div class="actor-art"></div></div>
+  </div>
+  <div class="vapor"></div><div class="price-sign" id="scenePrice">140 ₽</div>
+  <div class="queue" id="crowd"></div>
+  </div>
+  <div class="scene-caption" id="bubble">Откроемся в 09:00</div>
+</div>
+<section class="panel" id="intro" inert>
+<h1 id="introTitle">Где откроем кофейню?</h1>
+<p class="lead" id="introLead" hidden></p>
+<div class="intro-actions" id="areas"><button class="action primary" data-area="campus">У кампуса<small>Студенты</small></button><button class="action pink" data-area="office">У офисов<small>Офисный квартал</small></button></div>
+<div class="intro-actions" id="trialActions" hidden><button class="action primary" id="open">Открыть кофейню</button><button class="action" id="back">Сменить место</button></div>
+</section>
+<section class="panel" id="shift" aria-label="Управление кофейней" hidden>
+<div class="shift-top">
+<div class="hud">
+<div class="metric score"><span>Очки / 4 400</span><strong id="score">0</strong></div>
+<div class="metric"><span>В кассе</span><strong id="cash">0 ₽</strong></div>
+<div class="metric"><span>Запас</span><strong id="stock">0</strong><div class="stock-meter" id="stockMeter"><i class="bean" aria-hidden="true"></i><progress id="beans" max="24" value="0" aria-label="Запас кофе"></progress></div></div>
+<div class="metric"><span>До закрытия</span><strong id="timer">2:00</strong></div>
+</div>
+<div class="clockrow"><time id="hours">09:00</time><progress id="day" max="120" value="0" aria-label="Ход рабочего дня"></progress><time>18:00</time></div>
+<p class="traffic" id="traffic"></p>
+</div>
+<div class="shift-dock">
+<div class="controls">
+<div class="price-control"><button class="action" id="cheaper">Скидка<small>−10 ₽</small></button><div><span>Цена</span><strong id="price">140 ₽</strong></div><button class="action" id="dearer" aria-label="Повысить цену на 10 рублей">+10 ₽</button></div>
+<button class="action yellow" id="refill">Пополнить запас<small>+12 порций за 360 ₽</small></button>
+<button class="action pink" id="upgrade">+1 сотрудник<small>650 ₽ за смену</small></button>
+<button class="action pause" id="pause">Пауза</button>
+</div>
+<p class="tip" id="tip" role="status"></p>
+<p class="stock-rule">При закрытии: −45 очков за каждую порцию сверх двух.</p>
+</div>
+</section>
+<section class="panel" id="result" hidden>
+<h2 id="resultTitle">Смена закрыта</h2><p class="final-line" id="resultScore"></p><p class="lead" id="resultDetail"></p><p class="lead" id="resultStock"></p>
+<button class="action primary" id="replay">Ещё смена</button>
+</section>
+<p class="foot" id="record" hidden></p>
+</main>
+<script src="art/sound.js"></script>
+<script>
+'use strict';
+const byId = (id) => document.getElementById(id);
+const duration = 120;
+const target = 4400;
+const initialCash = 1800;
+const stockCapacity = 24;
+const refillSize = 12;
+const refillCost = 360;
+const shiftWage = 650;
+const wasteRate = 45;
+const serviceTime = 3.55;
+const phases = [
+  { id:'morning', label:'Утро', traffic:100 },
+  { id:'day', label:'Обед', traffic:50 },
+  { id:'evening', label:'Вечер', traffic:70 }
+];
+function currentPhase(elapsed) {
+  return phases[Math.min(2, Math.floor(elapsed / (duration / 3)))];
+}
+function priceTraffic(price) {
+  return (140 - price) * 0.004 + 1;
+}
+function leftoversPenalty(stock) {
+  return Math.max(0, stock - 2) * wasteRate;
+}
+const places = {
+  campus: { title:'Кофейня у кампуса', trial:'4 из 10 купили', clue:'«За 140 ₽ ещё возьму. Только побыстрее!»', patience:2.9, ceiling:155, interval:1.78 },
+  office: { title:'Кофейня у офисов', trial:'6 из 10 купили', clue:'«140 ₽ нормально. В обед людей меньше».', patience:4.5, ceiling:174, interval:1.87 }
+};
+const money = (number) => number.toLocaleString('ru-RU') + ' ₽';
+const scoreFormat = (number) => number.toLocaleString('ru-RU');
+let best = 0;
+try { best = Number(localStorage.getItem('zapuskay-coffee-best')) || 0; } catch {}
+let area;
+let game;
+let frame;
+let last;
+let sequence = 0;
+async function showBackdrop(nextFocus) {
+  const gameScreen = byId('gameScreen');
+  const intro = byId('intro');
+  gameScreen.toggleAttribute('data-loading', true);
+  intro.inert = true;
+  const morning = byId('scene').querySelector('.view.morning');
+  const url = getComputedStyle(morning).backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1];
+  if (url) {
+    const backdrop = new Image();
+    backdrop.fetchPriority = 'high';
+    backdrop.src = url;
+    try { await backdrop.decode(); } catch {}
+  }
+  gameScreen.removeAttribute('data-loading');
+  intro.inert = false;
+  nextFocus?.focus();
+}
+function show(section) {
+  byId('scene').parentElement.dataset.screen = section;
+  for (const id of ['intro','shift','result']) byId(id).hidden = id !== section;
+}
+const wardrobes = {
+  campus:['Casual_Male','Casual_Female','Casual2_Male','Casual3_Female'],
+  office:['Suit_Male','Suit_Female']
+};
+function makePerson(index) {
+  const node = document.createElement('div');
+  node.className = 'person';
+  const looks = wardrobes[area || 'campus'];
+  const model = looks[index % looks.length];
+  node.style.setProperty('--idle', 'url("' + new URL('art/' + model + '-idle.webp', document.baseURI).href + '")');
+  node.style.setProperty('--walk', 'url("' + new URL('art/' + model + '-walk.webp', document.baseURI).href + '")');
+  node.style.setProperty('--beat', (-index * .43) + 's');
+  node.style.setProperty('--depth', String(.93 + index % 4 * .035));
+  const figure = document.createElement('div');
+  figure.className = 'actor-art';
+  node.append(figure);
+  byId('crowd').append(node);
+  return node;
+}
+function placePeople(people) {
+  people.forEach((person,index) => {
+    const position = 39 + index * 9.5;
+    const slot = position + '%';
+    if (slot === person.slot) return;
+    if (!person.slot) person.node.style.setProperty('--entry', (109 - position) + 'cqw');
+    person.slot = slot;
+    person.node.style.setProperty('--at', slot);
+    person.node.style.setProperty('--ground', (7 + index * 2.5) + '%');
+    animateWalk(person.node);
+  });
+}
+function animateWalk(node) {
+  clearTimeout(node.walkTimer);
+  node.classList.add('walk');
+  node.walkTimer = setTimeout(() => node.classList.remove('walk'), 650);
+}
+function samplePeople(count) {
+  byId('crowd').replaceChildren();
+  placePeople(Array.from({length:count}, (_, index) => ({node:makePerson(index)})));
+}
+function selectArea(key) {
+  area = key;
+  const newBackdrop = byId('scene').dataset.loc !== key;
+  byId('scene').dataset.loc = key;
+  const place = places[key];
+  byId('introTitle').textContent = place.title;
+  byId('introLead').textContent = 'Пробная продажа: ' + place.trial + '.';
+  byId('introLead').hidden = false;
+  byId('bubble').textContent = place.clue;
+  byId('areas').hidden = true;
+  byId('trialActions').hidden = false;
+  samplePeople(3);
+  if (newBackdrop) showBackdrop(byId('open'));
+}
+function reset() {
+  cancelAnimationFrame(frame);
+  game = null;
+  area = null;
+  byId('scene').dataset.loc = 'campus';
+  byId('scene').dataset.phase = 'morning';
+  byId('scene').classList.remove('staffed');
+  byId('scene').querySelectorAll('.barista').forEach(barista => barista.classList.remove('serving'));
+  byId('scenePrice').textContent = '140 ₽';
+  byId('bubble').textContent = 'Откроемся в 09:00';
+  byId('introTitle').textContent = 'Где откроем кофейню?';
+  byId('introLead').hidden = true;
+  byId('areas').hidden = false;
+  byId('trialActions').hidden = true;
+  samplePeople(2);
+  show('intro');
+  displayRecord();
+}
+function displayRecord() {
+  byId('record').hidden = best <= 0;
+  byId('record').textContent = 'Твой рекорд: ' + scoreFormat(best) + ' очков';
+}
+function start() {
+  game = {
+    elapsed:0, cash:initialCash-refillCost, expenses:refillCost, revenue:0,
+    price:140, stock:refillSize, paused:false,
+    sold:0, missed:0, waiting:[], arrivalProgress:.32, staffReadyAt:[0], messageUntil:0
+  };
+  sequence = 0;
+  byId('crowd').replaceChildren();
+  byId('pause').textContent = 'Пауза';
+  byId('upgrade').innerHTML = '+1 сотрудник<small>650 ₽ за смену</small>';
+  acceptCustomer(true);
+  placePeople(game.waiting);
+  byId('bubble').textContent = 'Открыто!';
+  byId('tip').textContent = 'У тебя 12 порций. Кофе готовится сам: следи за очередью, ценой и запасом.';
+  show('shift');
+  last = performance.now();
+  render();
+  frame = requestAnimationFrame(tick);
+}
+function note(message, priority = false) {
+  if (!priority && game.elapsed < game.messageUntil) return;
+  game.messageUntil = game.elapsed + (priority ? 2.4 : 1.2);
+  const bubble = byId('bubble');
+  if (bubble.textContent !== message) {
+    bubble.textContent = message;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) bubble.animate?.([{ transform:'translateY(5px)', opacity:.75 }, {}], { duration:200 });
+  }
+  if (byId('tip').textContent !== message) byId('tip').textContent = message;
+}
+function spend(amount) {
+  game.cash -= amount;
+  game.expenses += amount;
+}
+function depart(person, reason) {
+  person.node.dataset.reaction = reason;
+  person.node.classList.add('exit');
+  animateWalk(person.node);
+  setTimeout(() => person.node.remove(), 680);
+}
+function acceptCustomer(opening = false) {
+  const place = places[area];
+  const variation = [-12,10,0,21,-5,16,5][sequence++ % 7];
+  const node = makePerson(sequence - 1);
+  const person = {
+    node, ready:game.elapsed + 1.1,
+    limit:game.elapsed + 1.1 + place.patience + (sequence % 4)*.65,
+    price:game.price
+  };
+  if (!opening && (game.price > place.ceiling + variation || game.waiting.length >= 5)) {
+    node.style.setProperty('--at','82%');
+    node.style.setProperty('--entry','25cqw');
+    node.style.setProperty('--ground','17%');
+    animateWalk(node);
+    const expensive = game.price > place.ceiling + variation;
+    setTimeout(() => depart(person, expensive ? 'price' : 'impatient'), 780);
+    if (!expensive) game.missed++;
+    note(expensive ? '«Дороговато»' : '«Какая очередь!»');
+    return;
+  }
+  game.waiting.push(person);
+}
+function serve(worker) {
+  const customer = game.waiting.shift();
+  game.stock--;
+  game.sold++;
+  game.cash += customer.price;
+  game.revenue += customer.price;
+  coffeeSound.sale();
+  game.staffReadyAt[worker] = game.elapsed + serviceTime;
+  depart(customer,'served');
+  const barista = byId('scene').querySelectorAll('.barista')[worker];
+  barista.classList.add('serving');
+  setTimeout(() => barista.classList.remove('serving'), 650);
+  const coin = document.createElement('span');
+  coin.className = 'floater';
+  coin.textContent = '+' + money(customer.price);
+  byId('crowd').append(coin);
+  setTimeout(() => coin.remove(), 980);
+  note('«Спасибо за кофе!»');
+}
+function tick(now) {
+  if (!game || game.paused) return;
+  const delta = Math.max(0, (now-last)/1000);
+  game.elapsed = Math.min(duration, game.elapsed + delta);
+  last = now;
+  if (game.elapsed >= duration) { finish(); return; }
+  const phase = currentPhase(game.elapsed);
+  game.arrivalProgress += Math.min(delta, .25) * phase.traffic / 100 * priceTraffic(game.price) / places[area].interval;
+  if (game.arrivalProgress >= 1) {
+    game.arrivalProgress -= 1;
+    acceptCustomer();
+  }
+  game.waiting = game.waiting.filter(person => {
+    if (person.limit > game.elapsed) return true;
+    game.missed++;
+    depart(person,'impatient');
+    note(game.stock ? '«Не могу ждать»' : '«Кофе закончился?»');
+    return false;
+  });
+  for (let worker = 0; worker < game.staffReadyAt.length; worker++) {
+    const next = game.waiting[0];
+    if (!game.stock || !next || next.ready > game.elapsed) break;
+    if (game.staffReadyAt[worker] <= game.elapsed) serve(worker);
+  }
+  if (!game.stock) note('Запас пуст. Пополни его.', game.elapsed >= game.messageUntil);
+  placePeople(game.waiting);
+  render();
+  frame = requestAnimationFrame(tick);
+}
+function render() {
+  const time = Math.ceil(duration-game.elapsed);
+  const minutes = 9*60 + Math.floor(game.elapsed/duration*9*60);
+  byId('hours').textContent = String(Math.floor(minutes/60)).padStart(2,'0') + ':' + String(minutes%60).padStart(2,'0');
+  byId('timer').textContent = Math.floor(time/60) + ':' + String(time%60).padStart(2,'0');
+  byId('day').value = game.elapsed;
+  byId('score').textContent = scoreFormat(game.revenue-game.expenses);
+  byId('cash').textContent = money(game.cash);
+  byId('stock').textContent = game.stock + '/' + stockCapacity;
+  byId('beans').value = game.stock;
+  byId('stockMeter').dataset.low = game.stock <= 2;
+  const phase = currentPhase(game.elapsed);
+  byId('scene').dataset.phase = phase.id;
+  const trafficLabel = phase.label + ' · Поток ' + Math.round(phase.traffic * priceTraffic(game.price)) + '%';
+  const queueLabel = trafficLabel + ' · В очереди: ' + game.waiting.length;
+  if (byId('traffic').textContent !== queueLabel) byId('traffic').textContent = queueLabel;
+  byId('price').textContent = byId('scenePrice').textContent = money(game.price);
+  byId('cheaper').disabled = game.paused || game.price <= 100;
+  byId('dearer').disabled = game.paused || game.price >= 200;
+  byId('refill').disabled = game.paused || game.cash < refillCost || game.stock + refillSize > stockCapacity;
+  byId('upgrade').disabled = game.paused || game.staffReadyAt.length > 1 || game.cash < shiftWage;
+}
+function finish() {
+  cancelAnimationFrame(frame);
+  game.paused = true;
+  const penalty = leftoversPenalty(game.stock);
+  const score = game.revenue - game.expenses - penalty;
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem('zapuskay-coffee-best', String(best)); } catch {}
+  }
+  byId('resultTitle').textContent = score >= target ? 'Цель выполнена!' : 'Смена закрыта';
+  byId('resultScore').textContent = scoreFormat(score) + ' очков из цели ' + scoreFormat(target);
+  byId('resultDetail').textContent = 'Продано: ' + game.sold + ' · Выручка: ' + money(game.revenue) + ' · Расходы: ' + money(game.expenses);
+  byId('resultDetail').textContent += ' · Не дождались кофе: ' + game.missed;
+  byId('resultStock').textContent = 'Остаток: ' + game.stock + ' порц. · ' + (penalty ? 'Списание: −' + scoreFormat(penalty) + ' очков' : 'Без списания очков');
+  byId('bubble').textContent = 'Закрыто · 18:00';
+  samplePeople(0);
+  show('result');
+  displayRecord();
+  byId('replay').focus();
+}
+function pause() {
+  game.paused = !game.paused;
+  byId('pause').textContent = game.paused ? 'Продолжить' : 'Пауза';
+  if (game.paused) {
+    cancelAnimationFrame(frame);
+    byId('bubble').textContent = 'Пауза';
+  } else {
+    last = performance.now();
+    note('Продолжаем смену', true);
+    frame = requestAnimationFrame(tick);
+  }
+  render();
+}
+document.querySelector('.game').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (button && !button.disabled) coffeeSound.click();
+}, true);
+document.querySelectorAll('[data-area]').forEach(button => button.addEventListener('click', () => selectArea(button.dataset.area)));
+byId('open').addEventListener('click', start);
+byId('back').addEventListener('click', reset);
+byId('replay').addEventListener('click', reset);
+byId('cheaper').addEventListener('click', () => {
+  game.price -= 10;
+  note('Цена ниже. Покупателей станет больше.', true);
+  render();
+});
+byId('dearer').addEventListener('click', () => {
+  game.price += 10;
+  note('Цена выше. Покупателей станет меньше.', true);
+  render();
+});
+byId('refill').addEventListener('click', () => {
+  spend(refillCost);
+  game.stock += refillSize;
+  note('На складе ещё 12 порций', true);
+  render();
+});
+byId('upgrade').addEventListener('click', () => {
+  spend(shiftWage);
+  game.staffReadyAt.push(game.elapsed);
+  byId('scene').classList.add('staffed');
+  byId('upgrade').innerHTML = '2 сотрудника<small>Готовят одновременно</small>';
+  note('Два бариста готовят заказы параллельно.', true);
+  render();
+});
+byId('pause').addEventListener('click',pause);
+document.addEventListener('visibilitychange', () => { if (document.hidden && game && !game.paused) pause(); });
+reset();
+showBackdrop();
+</script>
+</body>
+</html>
