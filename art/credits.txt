@@ -1,0 +1,13 @@
+Запускай! Кофейная смена
+
+Character artwork and animation: Ultimate Animated Character Pack by Quaternius, CC0 1.0.
+Skin colors, costumes, camera framing and sprite sheets adapted for this game.
+https://quaternius.com/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Buildings and street furniture in the rendered scenes: Downtown City Kit by Greanapple Games.
+Storefront model: bldg_shop_brick_3st, from the city kit included in Run Robot Run.
+https://github.com/plairpro/runrobotrun/tree/main/assets/city
+The game serves rendered images of the city scenes. The original city models are not redistributed.
+City surface textures: Poly Haven, CC0 1.0.
+https://polyhaven.com/
