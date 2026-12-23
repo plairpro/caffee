@@ -3,13 +3,222 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#251743">
+<meta name="theme-color" content="#063f38">
 <title>Запускай! Кофейная смена</title>
-<link rel="stylesheet" href="art/shift.css?v=2">
+<style>
+:root {
+  color-scheme:light;
+  --ink:#251743;
+  --paper:#fff8ed;
+  --purple:#623bea;
+  --lilac:#c1a8ff;
+  --lime:#d5fc59;
+  --pink:#ffb3cd;
+  --yellow:#ffe06d;
+  --line:2px solid var(--ink);
+  --lift:0 3px 0 var(--ink);
+  --gutter:clamp(12px,3vw,42px);
+  font-family:Arial,system-ui,sans-serif;
+  color:var(--ink);
+  background:var(--ink);
+}
+*{box-sizing:border-box}
+body{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+button:disabled{opacity:.57;cursor:default}
+[hidden]{display:none!important}
+.game{
+  position:relative;isolation:isolate;overflow:hidden;
+  min-height:max(100svh,510px);display:grid;
+  grid-template: auto auto minmax(75px,1fr) auto auto / minmax(0,1fr);
+}
+.scene{
+  position:absolute;z-index:-1;inset:0;pointer-events:none;container-type:size;overflow:hidden;background:#3e3654;
+  --morning:url("art/campus-morning.webp");--noon:url("art/campus-day.webp");
+  --evening:url("art/campus-evening.webp");--backdrop:var(--morning);
+}
+.scene[data-loc="office"]{--morning:url("art/office-morning.webp");--noon:url("art/office-day.webp");--evening:url("art/office-evening.webp")}
+@media (min-width:701px), (min-resolution:2dppx){
+  .scene{--morning:url("art/campus-morning-hd.webp");--noon:url("art/campus-day-hd.webp");--evening:url("art/campus-evening-hd.webp")}
+  .scene[data-loc="office"]{--morning:url("art/office-morning-hd.webp");--noon:url("art/office-day-hd.webp");--evening:url("art/office-evening-hd.webp")}
+}
+.scene[data-phase="day"]{--backdrop:var(--noon)}
+.scene[data-phase="evening"]{--backdrop:var(--evening)}
+.scene::before{
+  content:"";position:absolute;inset:-15px;background:var(--backdrop) center/cover no-repeat;
+  filter:blur(7px) brightness(.53) saturate(1.13);
+}
+.world{
+  position:absolute;container-type:inline-size;isolation:isolate;
+  left:calc(50% + max(0px,222cqh - 100%) * .13);top:50%;width:max(100%,222cqh);aspect-ratio:1440/650;
+  transform:translate(-50%,-50%);
+}
+.scene .view{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat;opacity:0;transition:opacity 1.65s ease}
+.scene .view.morning{background-image:var(--morning);opacity:1}
+.game[data-screen="shift"] .view.noon,.scene[data-phase="day"] .view.noon{background-image:var(--noon)}
+.game[data-screen="shift"] .view.evening,.scene[data-phase="evening"] .view.evening{background-image:var(--evening)}
+.scene[data-phase="day"] .view.noon,.scene[data-phase="evening"] .view.evening{opacity:1}
+.world::after{
+  content:"";position:absolute;z-index:6;inset:-1px;pointer-events:none;
+  background:linear-gradient(180deg,#21142c55,transparent 11% 89%,#21142c88);
+}
+.queue,.cast{position:absolute;inset:0;pointer-events:none}
+.queue{z-index:5}
+.person{position:absolute;left:var(--at,95%);bottom:var(--ground,9%);height:31%;aspect-ratio:144/170;transform:translateX(-50%) scale(var(--depth,1));transform-origin:50% 93%;transition:left .52s cubic-bezier(.15,.69,.32,1),bottom .52s ease,opacity .58s,transform .52s;animation:arrive-from-street .62s cubic-bezier(.16,.73,.28,1) both}
+@keyframes arrive-from-street{from{translate:var(--entry,26cqw) 4cqw;opacity:.5}to{translate:0 0;opacity:1}}
+.person::before{content:"";position:absolute;bottom:7.5%;left:18%;width:67%;height:8%;background:#172a2a80;border-radius:50%;filter:blur(4px)}
+.actor-art{position:absolute;inset:0;background-image:var(--idle);background-repeat:no-repeat;background-size:300% 100%;animation:idle-frames 2.8s steps(3,end) infinite;animation-delay:var(--beat,0s)}
+.person.walk .actor-art{background-image:var(--walk);background-size:800% 100%;animation:walk-frames .77s steps(8,end) infinite;transform:scaleX(-1)}
+.person.exit{opacity:0;transform:translate(1.7cqw, -2.7cqw) scale(.93)}
+.person.exit:not([data-reaction="served"]) .actor-art{transform:none}
+.person.exit[data-reaction="served"]{transform:translateX(-7.3cqw) translateY(3.2cqw) scale(1.04)}
+.person.exit[data-reaction="served"]::after{content:"";position:absolute;z-index:1;left:46%;top:54%;width:13%;height:14%;border-radius:1px 1px 4px 4px;background:linear-gradient(#2c3d36 0 19%,#ffedcb 19% 46%,#c97e4f 46% 72%,#ffedcb 72%);box-shadow:0 1px 3px #14272168;transform:rotate(-12deg)}
+@keyframes walk-frames{to{background-position:114.2857% 0}}
+@keyframes idle-frames{to{background-position:150% 0}}
+/* Coordinates of the opening projected by the scene camera. */
+.cast{z-index:3;clip-path:polygon(20.68% 70.22%,37.27% 65.79%,37.27% 77.5%,20.68% 81.93%)}
+.barista{
+  position:absolute;left:27.15%;top:67%;height:22.3%;width:8.38%;
+  transform:translateX(-50%);
+}
+.barista.helper{left:32.2%;top:65.7%;display:none}
+.staffed .barista.helper{display:block}
+.barista .actor-art{filter:brightness(.91)}
+.scene[data-phase="evening"] .barista .actor-art{filter:brightness(.81)}
+.barista.serving .actor-art{background-image:var(--serve);background-size:600% 100%;animation:serve-frames .65s steps(5,end) both}
+@keyframes serve-frames{to{background-position:100% 0}}
+.floater{position:absolute;z-index:7;left:38%;bottom:24%;background:#edfac9;color:#203d29;box-shadow:0 4px 10px #18372a4f;font-weight:850;font-size:clamp(12px,2cqw,21px);border-radius:100px;padding:4px 10px;animation:coin-rise .96s ease-out forwards}
+@keyframes coin-rise{0%{translate:0 5px;scale:.7}28%{scale:1.10}75%{opacity:1}to{translate:0 -6cqw;opacity:0}}
+.vapor{position:absolute;z-index:4;pointer-events:none;left:22.2%;top:73.3%;width:2%;height:6%;border-left:2px solid #fff0cf;border-radius:50%;opacity:0}
+.serving .vapor,.scene:has(.barista.serving) .vapor{animation:vapor .62s ease-out}
+@keyframes vapor{18%{opacity:.7}to{transform:translate(7px,-24px) rotate(23deg);opacity:0}}
+.barista{--idle:url("art/Chef_Female-idle.webp");--serve:url("art/Chef_Female-serve.webp")}
+.barista.helper{--idle:url("art/Chef_Male-idle.webp");--serve:url("art/Chef_Male-serve.webp")}
+:root{--paper:#fff4d8;--orange:#ff6937;--yellow:#ffcf42;--mint:#9ae3cc;--ink:#063f38;--gutter:16px}
+.game{display:flex;align-items:center;justify-content:flex-end;min-height:100svh;padding:var(--gutter);background:#235450}
+h1,h2,p{margin:0}
+.game[data-screen=intro]{justify-content:center;text-align:center;background:linear-gradient(#023a37a1,#012f2dd9),url("art/city-intro.webp") center/cover}
+.game[data-screen=intro]:before,.game[data-screen=intro]:after{content:"";position:absolute;inset:0 0 auto;height:clamp(24px,6vh,66px);background:repeating-linear-gradient(90deg,var(--orange) 0 5vw,var(--paper) 5vw 10vw);box-shadow:0 6px #002f2c55}
+.game[data-screen=intro]:after{top:auto;bottom:0;height:12px}
+#intro{color:var(--paper);padding:5vh 0 1vh}
+.mascot{display:block;width:clamp(125px,25vh,245px);margin:auto auto -1.6em;position:relative;z-index:1;overflow:visible}
+.bounce{animation:bop .65s ease-in-out infinite alternate}
+@keyframes bop{to{transform:translateY(-7px)}}
+h1{font-size:min(12vh,16.3vw,118px);font-weight:1000;line-height:.84;letter-spacing:-.075em;transform:rotate(-5deg);text-shadow:0 .06em var(--ink);font-family:"Arial Black",Arial,sans-serif;-webkit-text-stroke:.035em}
+h1 b{display:block;width:max-content;background:var(--orange);text-shadow:none;color:var(--ink);margin:0 auto .14em;letter-spacing:-.045em;font-size:.29em;line-height:1.28;padding:0 .42em;transform:rotate(6deg);position:relative;z-index:2}
+.goal{font-size:clamp(17px,2.9vh,26px);margin:4.6vh 0 3vh;line-height:1.24}
+.goal strong{color:var(--yellow)}
+h2{font-size:clamp(20px,3vh,28px);letter-spacing:-.04em}
+.intro-actions{display:flex;gap:12px;margin-top:14px}
+.action{background:var(--paper);min-height:44px;border:2px solid var(--ink);border-radius:11px;padding:8px;font-weight:bold;box-shadow:0 3px var(--ink);line-height:1.06;transition:transform .12s}
+.action.primary,.action[aria-pressed=true]{background:var(--yellow)}
+.action:enabled:hover{transform:translateY(-2px);filter:brightness(1.05)}
+.action:enabled:active,.action[aria-pressed=true]{transform:translateY(3px);box-shadow:none}
+.action:focus-visible{outline:3px solid #ee5224}
+.intro-actions button{flex:1;font-size:clamp(17px,2.5vw,22px);min-height:56px}
+#areas button{border-radius:40px}
+#areas button+button{background:var(--mint)}
+#preview,#result,.shift-dock,.shift-top{background:var(--paper);border:3px solid var(--ink);box-shadow:0 5px var(--ink);border-radius:16px;position:relative;width:min(410px,40vw);padding:20px}
+#preview,#result{padding-top:38px;overflow:hidden}
+#preview:before,#result:before{content:"";position:absolute;inset:0 0 auto;height:20px;background:repeating-linear-gradient(90deg,var(--orange) 0 25px,var(--paper) 25px 50px)}
+#open{flex:2}
+.lead{margin-top:10px;line-height:1.35}
+.final-line{font-size:28px;font-weight:900;margin-top:12px}
+#replay{margin-top:15px;width:100%}
+.foot{position:absolute;right:16px;bottom:10px;color:white;background:var(--ink);padding:5px}
+#shift{display:contents}
+.shift-top{position:absolute;top:16px;left:16px;width:min(54vw,630px);padding:10px 12px}
+.hud{display:flex;justify-content:space-between;gap:6px;margin-right:80px}
+.metric{font-size:12px;font-weight:bold}
+.metric strong{display:block;font-size:clamp(17px,2vw,26px);white-space:nowrap;letter-spacing:-.045em}
+.score strong{background:var(--yellow)}
+.pause{position:absolute;right:8px;top:8px;padding:4px;width:74px;font-size:12px;background:var(--mint)}
+.clockrow{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:bold;margin-top:6px}
+progress{width:100%;height:5px;accent-color:var(--ink);display:block}
+.stock-meter[data-low=true] progress{accent-color:#e35028}
+.traffic{position:absolute;left:10px;top:100%;background:var(--ink);color:var(--paper);padding:6px 12px;border-radius:0 0 10px 10px;font-size:13px;font-weight:bold}
+.shift-dock{padding:0 12px 15px;background:#07574c;box-shadow:0 5px #002a26}
+.stamps{display:flex;justify-content:space-between;color:var(--paper);font-size:14px;font-weight:bold;align-items:center;height:42px}
+#marks{color:var(--yellow);letter-spacing:.12em;font-size:23px}
+.ticket{background:#fffcf3;padding:10px 12px 14px;position:relative;display:grid;grid-template-columns:1fr auto;align-content:center;min-height:114px;margin-bottom:12px;gap:4px;box-shadow:0 -4px 0 #002a26}
+#ticketNo,#orderPrice{font:bold 15px monospace;grid-row:1;border-bottom:1px dashed;padding-bottom:4px}
+#orderName,#orderSugar{grid-column:1/-1;font-size:21px;font-weight:800;letter-spacing:-.03em}
+#orderSugar{color:#a53613;font-size:17px}
+#patience{position:absolute;inset:auto 0 0;height:5px;transform-origin:left}
+.drinks,.controls,.order-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.drinks button{font-size:clamp(12px,1.14vw,15px);padding:6px 1px;display:flex;align-items:center;flex-direction:column;letter-spacing:-.03em}
+.drinks svg{width:54px;margin-bottom:4px}
+.action small{display:block;font-size:12px;font-weight:500;line-height:1.3}
+.drinks small{margin-top:auto;padding-top:3px}
+.order-actions{margin-top:8px}
+#sugar[aria-pressed=true]:before{content:"✓ "}
+#makeOrder{grid-column:span 2;font-size:18px;background:var(--yellow)}
+.controls{border-top:1px dashed #fff8;padding-top:10px;margin-top:12px}
+.controls button{font-size:14px;padding:6px 1px;background:var(--mint)}
+#promo{background:#ff9566}
+.tip{position:absolute;bottom:100%;right:5px;background:#ffad7b;padding:6px 10px;font-weight:bold;border-radius:8px}
+.tip:empty{display:none}
+.world{left:calc(30% + max(100vw,222cqh)*.18);top:50%}
+.floater{background:var(--yellow);color:var(--ink)}
+@media(max-aspect-ratio: 6/5),(max-width:850px){
+.game{padding:8px;align-items:flex-end;justify-content:center;min-height:max(100svh,630px)}
+.game[data-screen=intro]{align-items:center;min-height:100svh}
+.shift-top,#preview,#result,.shift-dock{width:min(100%,520px)}
+.shift-top{left:50%;transform:translateX(-50%);top:6px;width:min(calc(100% - 12px),520px);padding:6px}
+.metric{font-size:clamp(9px,2.7vw,12px)}
+.metric strong{font-size:clamp(15px,4.6vw,22px)}
+.hud{margin-right:66px}
+.pause{width:64px;font-size:10px;top:3px;right:3px;padding:0}
+.traffic{font-size:11px;padding:5px}
+.shift-dock{padding:0 6px 8px}
+.stamps{height:31px;font-size:12px}
+#marks{font-size:19px}
+.ticket{min-height:74px;padding:6px 8px 9px;gap:2px;margin-bottom:5px}
+#ticketNo,#orderPrice{font-size:12px;padding-bottom:2px}
+#orderName{font-size:clamp(16px,4.5vw,20px)}
+#orderSugar{font-size:14px}
+.drinks svg{width:38px}
+.drinks button{font-size:clamp(11px,3.2vw,15px);padding:3px 0}
+.order-actions,.controls{margin-top:5px}
+.controls{padding-top:5px}
+.controls button{font-size:12px}
+.action small{font-size:10px}
+#makeOrder{font-size:16px}
+.world,.game[data-screen=shift] .world{width:max(100%,min(220vw,120cqh));left:50%;transform:translate(-36%,-50%);top:calc(50% - 115px - 10cqh)}
+.scene .view{mask-image:linear-gradient(transparent,#000 15% 91%,transparent)}
+.game[data-screen=preview] .world{top:calc(50% - 115px)}
+.foot{top:10px;bottom:auto}
+}
+@media(max-height:700px) and (max-width:850px){
+.drinks svg{display:none}.world,.game[data-screen=shift] .world{width:95cqh;top:calc(50% - 148px)}
+}
+@media(max-height:520px) and (min-width:701px){
+.game:not([data-screen=intro]){min-height:480px;justify-content:flex-end;align-items:center}
+.shift-top{left:8px;transform:none;width:48%}
+.shift-dock,#preview,#result{width:46vw}
+.world,.game[data-screen=shift] .world{width:105vw;left:26%;top:50%;transform:translate(-32%,-50%)}
+}
+@media(prefers-reduced-motion:reduce){.bounce,.actor-art{animation:none}}
+#areas .action{color:var(--ink)}
+h1{-webkit-text-stroke:.014em;letter-spacing:-.055em;font-size:min(11.6vh,15.7vw,118px);line-height:.91}
+h1 b{-webkit-text-stroke:0;letter-spacing:0;font:800 .32em/1.26 Arial,sans-serif}
+.mascot{margin-bottom:0}
+.game[data-screen=intro]{background:linear-gradient(#023a3766,#012f2dc9),url("art/city-intro.webp") center/cover}
+@media(max-aspect-ratio:6/5),(max-width:700px){
+.game[data-screen=shift] .world{width:max(100%,min(282vw,136cqh));top:calc(100% - 311px - min(63vw,31cqh));transform:translate(-34%,-50%)}
+.game[data-screen=preview] .world{top:calc(50% - 60px)}
+.ticket{min-height:77px}
+}
+@media(max-height:700px) and (max-width:700px){
+.game[data-screen=shift] .world{width:109cqh;top:calc(100% - 285px - 24cqh)}
+}
+@media(max-height:550px){.mascot{width:18vh}.goal{margin:2vh 0;font-size:15px}.intro-actions button{min-height:44px}}
+@media(min-aspect-ratio:21/10) and (min-width:851px){.world{top:calc(94% - 19vw)}}
+</style>
 </head>
 <body>
 <main class="game" id="gameScreen" data-screen="intro">
-<header class="shift-header"><div class="brand">Запускай<em>!</em></div><span>Кофейная смена</span></header>
 <div class="scene" id="scene" data-phase="morning" data-loc="campus" aria-hidden="true" hidden>
   <div class="world">
   <div class="view morning"></div><div class="view noon"></div><div class="view evening"></div>
@@ -22,8 +231,25 @@
   </div>
 </div>
 <section class="panel" id="intro">
-  <h1>Запускай! <span>Кофейная смена</span></h1>
-  <p class="goal">Проверь спрос и заработай <strong>4 400 рублей</strong> за смену</p>
+<div class="logo">
+<svg viewBox="0 0 260 195" aria-hidden="true" class="mascot" stroke="#063f38" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="#fff5da">
+<g fill="none" stroke="#ffce47"><path d="M37 50h32M14 66h47M182 16l8 -11m6 22 17 -8M20 110h26"/></g>
+<g stroke-width="10" fill="none"><path d="M119 130Q89 179 56 154M147 128q29 1 43 40"/></g>
+<path fill="#ff642f" d="M69 153q-17 -3 -20 -21q-12 -7 -23 12q-8 15 24 33l20 -17zm107 10 23 -6q9 -22 27 -12q8 6 8 20l-53 15z"/>
+<path d="M25 143q0 12 33 31l-5 7Q15 161 25 143m154 32 55 -14 2 9 -55 14z"/>
+<g class="bounce">
+<path fill="none" stroke-width="9" d="M94 82Q64 72 49 97M166 78Q201 107 220 66"/>
+<path d="M38 91q-17 -5 -18 13q-4 18 14 18q13 6 17 -8q12 -10 -3 -15l-6 7m169 -39q-13 -6 -6 -19l14 -19q10 -7 8 6l-4 10q22 -5 16 15q-3 15 -21 14z"/>
+<g transform="rotate(-10 130 85)">
+<path d="M78 42h107l-11 88q-42 17 -85 0Z"/>
+<path fill="#ff642f" d="M69 48v-9l10 -4 5 -15q48 -9 95 0l6 15 10 4v9q-62 -6 -126 0z"/>
+<path d="M80 35q46 -6 105 0" fill="none"/>
+<g fill="#063f38"><ellipse cx="130" cy="73" rx="4" ry="11"/><ellipse cx="158" cy="73" rx="4" ry="11"/><path d="M115 90q23 13 47 0q-20 46 -47 0Z"/></g>
+<path d="M128 105q9 -7 22 0q-10 13 -22 0" fill="#ff642f" stroke="none"/>
+<path d="m109 94 9 -9" />
+</g></g></svg>
+<h1><b>Запускай!</b> Кофейная<br>смена</h1></div>
+  <p class="goal">Проверь спрос и заработай<br> <strong>4 400 рублей</strong> за смену</p>
   <h2>Где открыть кофейню?</h2>
   <div class="intro-actions" id="areas">
     <button class="action primary" data-area="campus">У кампуса</button>
@@ -39,9 +265,9 @@
   </div>
 </section>
 <section class="panel" id="shift" aria-label="Управление кофейней" hidden>
-<div class="shift-top">
+<div class="shift-top"><button class="action pause" id="pause">Пауза</button>
 <div class="hud">
-<div class="metric score"><span>Прибыль</span><strong id="score">0 ₽</strong></div>
+<div class="metric score"><span>Цель 4 400 ₽</span><strong id="score">0 ₽</strong></div>
 <div class="metric"><span>В кассе</span><strong id="cash">0 ₽</strong></div>
 <div class="metric"><span>Запас</span><strong id="stock">0</strong><div class="stock-meter" id="stockMeter"><i class="bean" aria-hidden="true"></i><progress id="beans" max="24" value="0" aria-label="Запас кофе"></progress></div></div>
 <div class="metric"><span>До закрытия</span><strong id="timer">2:00</strong></div>
@@ -50,16 +276,16 @@
 <p class="traffic" id="traffic"></p>
 </div>
 <div class="shift-dock">
-  <div class="ticket" aria-live="polite">
-    <span>Заказ</span>
+  <div class="stamps"><span id="marks"></span>4 подряд · +80 ₽ чаевых</div><div class="ticket" aria-live="polite">
+    <span id="ticketNo">Заказ</span><div id="patience"></div>
     <strong id="orderName">Очередь пуста</strong>
     <span id="orderSugar"></span>
     <strong id="orderPrice"></strong>
   </div>
   <div class="drinks" role="group" aria-label="Напиток">
-    <button class="action" data-drink="americano" aria-pressed="false">Американо<small>140 ₽</small></button>
-    <button class="action" data-drink="cappuccino" aria-pressed="false">Капучино<small>210 ₽</small></button>
-    <button class="action" data-drink="almond" aria-pressed="false">Капучино на миндальном<small>210 ₽</small></button>
+    <button class="action" data-drink="americano" aria-pressed="false"><svg viewBox="0 0 64 48" aria-hidden="true" stroke="#063f38" stroke-width="2.8" stroke-linecap="round"><path fill="none" stroke-width="5" d="M48 17q20 -5 8 11l-12 5"/><path fill="#ff713e" d="M5 11h46Q51 44 29 44Q6 44 5 11Z"/><ellipse cx="28" cy="11" rx="23" ry="8" fill="#573324"/><path d="M20 28q8 10 16 0M22 23v1m12 -1v1" fill="none"/></svg>Американо<small>140 ₽</small></button>
+    <button class="action" data-drink="cappuccino" aria-pressed="false"><svg viewBox="0 0 64 48" aria-hidden="true" stroke="#063f38" stroke-width="2.8" stroke-linecap="round"><path fill="none" stroke-width="5" d="M48 17q20 -5 8 11l-12 5"/><path fill="#ffc632" d="M5 11h46Q51 44 29 44Q6 44 5 11Z"/><ellipse cx="28" cy="11" rx="23" ry="8" fill="#cd8148"/><path fill="#fff6da" stroke="none" d="M29 14Q15 7 28 7Q42 6 29 14"/><path d="M20 28q8 10 16 0M22 23v1m12 -1v1" fill="none"/></svg>Капучино<small>210 ₽</small></button>
+    <button class="action" data-drink="almond" aria-pressed="false"><svg viewBox="0 0 64 48" aria-hidden="true" stroke="#063f38" stroke-width="2.8" stroke-linecap="round"><path fill="none" stroke-width="5" d="M48 17q20 -5 8 11l-12 5"/><path fill="#90dcc4" d="M5 11h46Q51 44 29 44Q6 44 5 11Z"/><ellipse cx="28" cy="11" rx="23" ry="8" fill="#c98756"/><path fill="#fff6da" stroke="none" d="M29 14Q15 7 28 7Q42 6 29 14"/><path d="M27 37Q14 29 34 19Q41 35 27 37Z" fill="#bc7035"/></svg>Капучино на миндальном<small>210 ₽</small></button>
   </div>
   <div class="order-actions">
     <button class="action" id="sugar" aria-pressed="false">Сахар</button>
@@ -67,9 +293,9 @@
   </div>
   <p class="tip" id="tip" role="status"></p>
   <div class="controls">
-    <button class="action" id="refill">Пополнить запас<small>12 порций · 360 ₽</small></button>
-    <button class="action" id="upgrade">Нанять сотрудника<small>Автосборка · 650 ₽</small></button>
-    <button class="action pause" id="pause">Пауза</button>
+    <button class="action" id="refill">+12 порций<small>360 ₽</small></button>
+    <button class="action" id="upgrade">Бариста<small>Авто · 650 ₽</small></button>
+    <button class="action" id="promo">Реклама · 150 ₽<small>×2 гостей на 12 с</small></button>
   </div>
 </div>
 </section>
@@ -221,12 +447,12 @@ function start() {
   game = {
     elapsed:0, cash:initialCash-refillCost, expenses:refillCost, revenue:0,
     stock:refillSize, paused:false, sold:0, missed:0, waiting:[], preparing:[],
-    arrivalProgress:.32, assistant:false, activeCustomer:null, drink:null, sugar:false
+    streak:0, tips:0, promoEnd:0, deck:[], arrivalProgress:.32, assistant:false, activeCustomer:null, drink:null, sugar:false
   };
   sequence = 0;
   byId('crowd').replaceChildren();
   byId('pause').textContent = 'Пауза';
-  byId('upgrade').innerHTML = 'Нанять сотрудника<small>Автосборка · 650 ₽</small>';
+  byId('upgrade').innerHTML = 'Бариста<small>Авто · 650 ₽</small>';
   acceptCustomer();
   placePeople(game.waiting);
   note('');
@@ -253,11 +479,12 @@ function acceptCustomer() {
   const place = places[area];
   const index = sequence++;
   const node = makePerson(index);
-  const kind = place.orders[index % place.orders.length];
+  if (!game.deck.length) game.deck = [...place.orders];
+  const kind = game.deck.splice(index ? Math.floor(Math.random()*game.deck.length) : 0,1)[0];
   const ready = game.elapsed + .65;
   const person = {
-    node, kind, ready, price:menu[kind].price,
-    sugar:index % 5 === 2 || index % 5 === 4,
+    node, kind, ready, number:index+1, price:menu[kind].price,
+    sugar:index > 0 && Math.random() < .4,
     limit:ready + place.patience + (index % 4) * .65
   };
   if (game.waiting.length >= 5) {
@@ -266,7 +493,7 @@ function acceptCustomer() {
     node.style.setProperty('--ground','17%');
     animateWalk(node);
     setTimeout(() => depart(person, 'impatient'), 780);
-    game.missed++;
+    game.missed++; game.streak=0;
     return;
   }
   game.waiting.push(person);
@@ -285,8 +512,14 @@ function makeOrder() {
   if (!customer || customer !== game.activeCustomer || game.paused || !game.stock ||
       game.preparing.some(order => order.worker === 0)) return;
   if (game.drink !== customer.kind || game.sugar !== customer.sugar) {
-    note('Сверь напиток и сахар с заказом.');
+    game.streak=0;
+    note(game.drink !== customer.kind ? 'Другой напиток' : customer.sugar ? 'Добавь сахар' : 'Убери сахар');
+    render();
     return;
+  }
+  if (++game.streak === 4) {
+    game.streak = 0;
+    customer.tip = 80;
   }
   beginOrder(0);
   placePeople(game.waiting);
@@ -294,6 +527,10 @@ function makeOrder() {
 }
 function serve({ customer, worker }) {
   game.sold++;
+  if(customer.tip){
+    game.tips += customer.tip;
+    customer.price += customer.tip;
+  }
   game.cash += customer.price;
   game.revenue += customer.price;
   coffeeSound.sale();
@@ -303,7 +540,7 @@ function serve({ customer, worker }) {
   setTimeout(() => barista.classList.remove('serving'), 650);
   const coin = document.createElement('span');
   coin.className = 'floater';
-  coin.textContent = '+' + money(customer.price);
+  coin.textContent = '+' + money(customer.price) + (customer.tip ? ' с чаевыми' : '');
   byId('crowd').append(coin);
   setTimeout(() => coin.remove(), 980);
 }
@@ -314,14 +551,14 @@ function tick(now) {
   last = now;
   if (game.elapsed >= duration) { finish(); return; }
   const phase = currentPhase(game.elapsed);
-  game.arrivalProgress += Math.min(delta, .25) * phase.traffic / 100 / places[area].interval;
+  game.arrivalProgress += Math.min(delta, .25) * (game.promoEnd > game.elapsed ? 2 : 1) * phase.traffic / 100 / places[area].interval;
   if (game.arrivalProgress >= 1) {
     game.arrivalProgress -= 1;
     acceptCustomer();
   }
   game.waiting = game.waiting.filter(person => {
     if (person.limit > game.elapsed) return true;
-    game.missed++;
+    game.missed++; game.streak=0;
     depart(person,'impatient');
     return false;
   });
@@ -352,14 +589,25 @@ function render() {
   byId('stockMeter').dataset.low = game.stock <= 2;
   const phase = currentPhase(game.elapsed);
   byId('scene').dataset.phase = phase.id;
-  const queueLabel = phase.label + ' · В очереди: ' + game.waiting.length;
+  const left = Math.ceil(game.promoEnd-game.elapsed);
+  const promo = byId('promo');
+  promo.disabled = game.paused || game.cash < 150 || !!game.promoEnd || time < 12;
+  const label = left>0 ? 'Поток ×2 · '+left+' с' : game.promoEnd ? 'Реклама завершена' : 'Реклама · 150 ₽<small>×2 гостей на 12 с</small>';
+  if(promo.innerHTML!==label) promo.innerHTML=label;
+  const queueLabel = phase.label + ' · Поток ' + phase.traffic*(left>0?2:1) + '% · В очереди ' + game.waiting.length;
+  const marks='●'.repeat(game.streak)+'○'.repeat(4-game.streak);
+  if(byId('marks').textContent!==marks) byId('marks').textContent=marks;
   if (byId('traffic').textContent !== queueLabel) byId('traffic').textContent = queueLabel;
   byId('refill').disabled = game.paused || game.cash < refillCost || game.stock + refillSize > stockCapacity;
   byId('upgrade').disabled = game.paused || game.assistant || game.cash < shiftWage;
 
   const next = game.waiting[0];
   const order = next?.ready <= game.elapsed ? next : null;
+  const patience = order ? (order.limit-game.elapsed)/(order.limit-order.ready) : 0;
+  byId('patience').style.transform='scaleX('+patience+')';
+  byId('patience').style.background=patience<.33?'#e3421b':'#00896a';
   if (order !== game.activeCustomer) {
+    byId('ticketNo').textContent=order?'Заказ №'+order.number:' ';
     game.activeCustomer = order;
     game.drink = null;
     game.sugar = false;
@@ -392,7 +640,7 @@ function finish() {
   byId('resultTitle').textContent = score >= target ? 'Цель выполнена!' : 'Смена закрыта';
   byId('resultScore').textContent = money(score) + ' из ' + money(target);
   byId('resultDetail').textContent = 'Продано: ' + game.sold + ' · Выручка: ' + money(game.revenue) + ' · Расходы: ' + money(game.expenses);
-  byId('resultDetail').textContent += ' · Не дождались кофе: ' + game.missed;
+  byId('resultDetail').textContent += ' · Из выручки чаевых ' + money(game.tips) + ' · Ушли ' + game.missed;
   byId('resultStock').textContent = 'Остаток: ' + game.stock + ' порц. · ' + (penalty ? 'Списание: −' + money(penalty) : 'без списания');
   samplePeople(0);
   show('result');
@@ -441,7 +689,12 @@ byId('upgrade').addEventListener('click', () => {
   spend(shiftWage);
   game.assistant = true;
   byId('scene').classList.add('staffed');
-  byId('upgrade').textContent = 'Сотрудник нанят';
+  byId('upgrade').textContent = 'Бариста работает';
+  render();
+});
+byId('promo').addEventListener('click', () => {
+  spend(150);
+  game.promoEnd=game.elapsed+12;
   render();
 });
 byId('pause').addEventListener('click',pause);
